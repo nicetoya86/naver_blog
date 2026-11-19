@@ -68,6 +68,8 @@ module.exports = async (req, res) => {
           // 업로드 후 "라이브러리" 팝업이 뜰 때가 있다(2026-11-11 aside 실측) — 포커스를 뺏어가 이후 타이핑이
           // 엉뚱한 곳에 들어갈 수 있어 뜨면 닫는다(없으면 무시).
           await frame.getByRole('button', { name: '팝업 닫기' }).click({ timeout: 2000 }).catch(() => {});
+          // 팝업을 닫으면 에디터 포커스가 사라져 이후 타이핑이 유실된다(2026-11-19 QA 실측) -> 이미지 뒤 본문으로 포커스 복구
+          await frame.locator('[data-a11y-title="본문"] .se-text-paragraph').last().click();
         }
       }
       await page.keyboard.press('Enter');
@@ -77,7 +79,8 @@ module.exports = async (req, res) => {
     // Plan FR 품질 게이트와 별개로, 타이핑 자체가 중간에 깨지는지 발행 직전에 확인한다.
     // (2026-11-11 aside 실측: 이미지 삽입 직후 팝업 처리 중 포커스 유실로 문단이 조용히 누락된 사례 발견)
     // 문단이 실제로 에디터에 들어갔는지 각 문단 앞부분으로 검증하고, 빠진 게 있으면 발행 없이 바로 실패 처리한다.
-    const typedText = await frame.locator('[data-a11y-title="본문"]').innerText();
+    // 이미지가 끼면 "본문" 컴포넌트가 여러 개로 갈라지므로 전체 텍스트를 이어 붙여 검사한다.
+    const typedText = (await frame.locator('[data-a11y-title="본문"]').allInnerTexts()).join('\n');
     const missing = paragraphs.filter((p) => !typedText.includes(p.slice(0, 15)));
     if (missing.length) {
       throw new Error(`본문 타이핑 검증 실패: ${missing.length}개 문단이 에디터에 반영되지 않음(포커스 유실 의심)`);
