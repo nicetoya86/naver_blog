@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
 
     const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1)); // 타이핑 속도·멈춤 변칙(반복 패턴 감지 회피)
     await frame.locator('.se-documentTitle .se-text-paragraph').click();
-    await page.keyboard.type(title || keyword, { delay: rnd(5, 20) }); // title 없으면 키워드(하위호환)
+    await page.keyboard.type(title || keyword, { delay: rnd(40, 110) }); // title 없으면 키워드(하위호환)
     await frame.locator('[data-a11y-title="본문"] .se-text-paragraph').first().click();
 
     // Design Ref: §4.1 node 9 — 본문을 문단 단위로 나눠 이미지를 중간중간 삽입
@@ -63,7 +63,7 @@ module.exports = async (req, res) => {
     for (let i = 0; i < paragraphs.length; i++) {
       const sub = isSub(paragraphs[i]);
       if (sub) await setFormat('sectionTitle');
-      await page.keyboard.type(paragraphs[i], { delay: rnd(1, 8) });
+      await page.keyboard.type(paragraphs[i], { delay: rnd(25, 90) });
       if (i === paragraphs.length - 1) break;
       await page.waitForTimeout(rnd(300, 1800));
 

@@ -8,7 +8,13 @@ const { chromium: playwrightChromium } = require('playwright-core');
 async function launchBrowser() {
   // 로컬 실행(LOCAL_CHROME=1): 설치된 Chrome 사용. 네이버가 서버 IP를 막아 고정 IP 환경에서 돌린다.
   if (process.env.LOCAL_CHROME) {
-    return playwrightChromium.launch({ channel: 'chrome', headless: process.env.LOCAL_HEADFUL ? false : true });
+    // 헤드리스 흔적 제거: UA의 'HeadlessChrome'과 navigator.webdriver=true는 봇 신호.
+  // ponytail: UA 버전은 고정 문자열 — 설치된 Chrome과 크게 어긋나면 갱신(launch 후 navigator.userAgent로 확인).
+  return playwrightChromium.launch({
+    channel: 'chrome',
+    headless: process.env.LOCAL_HEADFUL ? false : true,
+    args: ['--disable-blink-features=AutomationControlled', '--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36'],
+  });
   }
   const chromium = require('@sparticuz/chromium');
   const executablePath = await chromium.executablePath();
