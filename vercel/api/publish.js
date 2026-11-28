@@ -99,8 +99,11 @@ module.exports = async (req, res) => {
       throw new Error(`본문 타이핑 검증 실패: ${missing.length}개 문단이 에디터에 반영되지 않음(포커스 유실 의심) [idx=${missing.map((p) => paragraphs.indexOf(p))}/${paragraphs.length} 이미지삽입위치=${[...insertAfter]}]`);
     }
 
-    // ponytail: 카테고리는 기본값 사용. 지정 필요 시 발행 패널의 '.option_category__* button'(해시 클래스) 클릭 추가.
     await frame.locator('button[data-click-area="tpb.publish"]').click();
+    // 카테고리(2026-11-28 DOM 확인: 패널 카테고리 버튼 -> label[for$="_이름"] 라디오). 주제로 PC/AI 분기, 실패해도 발행은 진행.
+    const cat = /PC|컴퓨터|노트북|그래픽|CPU|GPU|사양|부품|주변기기|모니터|키보드|SSD|RAM/i.test(`${keyword} ${title || ''}`) ? 'PC·주변기기' : 'AI 활용';
+    await frame.locator('[class*="option_category"] button').first().click({ timeout: 3000 }).catch(() => {});
+    await frame.locator(`label[for$="_${cat}"]`).click({ timeout: 3000 }).catch(() => {});
     // 태그: 발행 패널의 태그 입력(2026-11-28 DOM 확인) — 태그마다 Enter. 실패해도 발행은 진행.
     for (const t of (Array.isArray(tags) ? tags : []).slice(0, 10)) {
       await frame.locator('input[placeholder^="태그 입력"]').fill(String(t)).catch(() => {});
