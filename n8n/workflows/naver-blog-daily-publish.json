@@ -23,7 +23,7 @@
     },
     {
       "id": "wait-jitter",
-      "name": "지터 대기 (±30분)",
+      "name": "지터 대기 (0~240분)",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
@@ -175,14 +175,18 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'nvidia/nemotron-3-ultra-550b-a55b', temperature: 0.9, max_tokens: 4000, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: 'user', content: `다음 키워드로 네이버 블로그 정보성 글을 자연스러운 한국어로 작성해줘. 이번 글의 스타일: 제목은 ${[\"질문형\",\"숫자 포함형(예: 먼저 볼 항목 4개)\",\"핵심 결론 제시형\",\"상황 제시형\"][Math.floor(Math.random() * 4)]}, 어투는 ${[\"친근한 해요체\",\"차분한 설명체\",\"경험을 전하는 듯한 말투\",\"간결한 실용체\"][Math.floor(Math.random() * 4)]}, 전개는 ${[\"문제 제기 후 해결 순서\",\"비교 후 추천 순서\",\"체크리스트 후 상세 설명 순서\",\"자주 묻는 질문 순서\"][Math.floor(Math.random() * 4)]}, 소제목은 ${4 + Math.floor(Math.random() * 2)}개. 키워드: ${$json.keyword}. 형식(위에서 아래 순서 그대로): 1) 첫 줄은 제목. 키워드를 앞에 두고 15~40자. \"완벽 가이드\", \"총정리\", \"꿀팁 Zip\", \"실전 가이드\", \"5가지 기준\", \"~기준과 ~정리\" 같은 틀에 박힌 표현은 쓰지 마. 제목 끝말을 매번 다르게 지어. 2) 첫 문단은 질문에 대한 직답(결론부터 2~3문장). 서론으로 돌려 말하지 마. 3) 본론은 소제목 3개 이상(그중 1개는 질문형). 비교나 나열이 가능한 내용은 \"항목: 설명\" 형태의 짧은 줄로 정리해(마크다운 표·기호 금지). 소제목은 앞 문단과 빈 줄 하나로 구분해. 4) 마지막 본문 문단 앞에 \"기준: ${new Date().toISOString().slice(0, 7).replace('-', '년 ')}월 기준 일반 정보\" 한 줄을 넣고, 제품 사양·가격·출시일처럼 바뀌는 수치는 확실한 것만 쓰고 불확실하면 쓰지 말고 \"제조사 공식 사이트에서 확인하세요\"라고 안내해. 존재하지 않을 수 있는 제품명·수치·출처를 지어내지 마. 5) 소제목 중 하나는 \"직접 확인해 볼 점\"처럼 독자가 자기 상황(사용 환경·예산·기기)에서 직접 점검할 항목 2~3개를 구체적으로 안내하는 내용으로 써. 6) 마지막 문단은 정리와 다음 행동 제안. 분량은 공백 제외 1700~2000자로 충실하게 써(1200자 미만이나 2200자 초과는 불합격). 소제목 각각의 아래에 4~5문장(한 섹션 약 330자)으로 구체적 예시·이유를 담고, 소제목을 늘리거나 같은 말을 반복해 분량을 채우지 마. 문단은 3~4줄 이내로 끊어. 마크다운 기호(#, *, -, ---, 표)와 이모지는 쓰지 말고 일반 텍스트로만 써. 본문에 외부 링크(URL)는 넣지 마. 문장은 논리가 맞게 쓰고 조사·어미를 생략하지 말 것. 같은 뜻의 단어를 겹쳐 쓰지 말고 주제와 무관한 내용은 넣지 마. 원인과 결과가 서로 다른 조건이면 한 문장에 묶지 말고 조건별로 나눠 써. 뜻이 과한 동사 대신 상황에 맞는 자연스러운 동사를 써. 글이 끝난 뒤 맨 아래에 아래 4줄을 덧붙여. 본문이 아니라 메타 정보야. IMG: 영어 한 문장, 글 주제를 보여주는 사물·공간 장면(사람·글자·간판·화면 속 글자 없음) IMG: 위와 다른 장면의 영어 한 문장 IMG: 또 다른 장면의 영어 한 문장 TAGS: 쉼표로 구분한 태그 5~8개(키워드와 관련 검색어, # 없이, 띄어쓰기 없이)` }] })}}"
+        "jsonBody": "={{ JSON.stringify({ model: 'nvidia/nemotron-3-ultra-550b-a55b', temperature: 0.9, max_tokens: 4000, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: 'user', content: `다음 키워드로 네이버 블로그 정보성 글을 자연스러운 한국어로 작성해줘. 이번 글의 스타일: 제목은 ${[\"질문형\",\"숫자 포함형(예: 먼저 볼 항목 4개)\",\"핵심 결론 제시형\",\"상황 제시형\"][Math.floor(Math.random() * 4)]}, 어투는 ${[\"친근한 해요체\",\"차분한 설명체\",\"경험을 전하는 듯한 말투\",\"간결한 실용체\"][Math.floor(Math.random() * 4)]}, 전개는 ${[\"문제 제기 후 해결 순서\",\"비교 후 추천 순서\",\"체크리스트 후 상세 설명 순서\",\"자주 묻는 질문 순서\"][Math.floor(Math.random() * 4)]}, 소제목은 ${4 + Math.floor(Math.random() * 2)}개. 키워드: ${$json.keyword}. 형식(위에서 아래 순서 그대로): 1) 첫 줄은 제목. 키워드를 앞에 두고 15~40자. \"완벽 가이드\", \"총정리\", \"꿀팁 Zip\", \"실전 가이드\", \"5가지 기준\", \"~기준과 ~정리\" 같은 틀에 박힌 표현은 쓰지 마. 제목 끝말을 매번 다르게 지어. 2) 첫 문단은 질문에 대한 직답(결론부터 2~3문장). 서론으로 돌려 말하지 마. 3) 본론은 소제목 3개 이상(그중 1개는 질문형). 비교나 나열이 가능한 내용은 \"항목: 설명\" 형태의 짧은 줄로 정리해(마크다운 표·기호 금지). 소제목은 앞 문단과 빈 줄 하나로 구분해. 4) 마지막 본문 문단 앞에 \"기준: ${new Date().toISOString().slice(0, 7).replace('-', '년 ')}월 기준 일반 정보\" 한 줄을 넣고, 제품 사양·가격·출시일처럼 바뀌는 수치는 확실한 것만 쓰고 불확실하면 쓰지 말고 \"제조사 공식 사이트에서 확인하세요\"라고 안내해. 존재하지 않을 수 있는 제품명·수치·출처를 지어내지 마. 5) 소제목 중 하나는 \"직접 확인해 볼 점\"처럼 독자가 자기 상황(사용 환경·예산·기기)에서 직접 점검할 항목 2~3개를 구체적으로 안내하는 내용으로 써. 6) 마지막 문단은 정리와 다음 행동 제안. 분량은 공백 제외 1500~1800자로 충실하게 써(1200자 미만이나 1800자 초과는 교정 대상). 소제목 각각의 아래에 4~5문장(한 섹션 약 330자)으로 구체적 예시·이유를 담고, 소제목을 늘리거나 같은 말을 반복해 분량을 채우지 마. 문단은 3~4줄 이내로 끊어. 마크다운 기호(#, *, -, ---, 표)와 이모지는 쓰지 말고 일반 텍스트로만 써. 본문에 외부 링크(URL)는 넣지 마. 문장은 논리가 맞게 쓰고 조사·어미를 생략하지 말 것. 같은 뜻의 단어를 겹쳐 쓰지 말고 주제와 무관한 내용은 넣지 마. 원인과 결과가 서로 다른 조건이면 한 문장에 묶지 말고 조건별로 나눠 써. 뜻이 과한 동사 대신 상황에 맞는 자연스러운 동사를 써. 글이 끝난 뒤 맨 아래에 아래 4줄을 덧붙여. 본문이 아니라 메타 정보야. IMG: 영어 한 문장, 글 주제를 보여주는 사물·공간 장면(사람·글자·간판·화면 속 글자 없음) IMG: 위와 다른 장면의 영어 한 문장 IMG: 또 다른 장면의 영어 한 문장 TAGS: 쉼표로 구분한 태그 5~8개(키워드와 관련 검색어, # 없이, 띄어쓰기 없이)` }] })}}"
       },
       "credentials": {
         "httpHeaderAuth": {
           "id": "pVZGN4WVqgu29ldx",
           "name": "nim-naver-blog"
         }
-      }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
     },
     {
       "id": "code-extract-body",
@@ -355,7 +359,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ keyword: $json.keyword, title: $json.body.split('\\n')[0].trim(), body: $json.body.split('\\n').slice(1).join('\\n').trim(), imageUrls: $json.imageUrls || [], tags: $json.tags || [], isAffiliatePost: $json.isAffiliatePost, visibility: 'private' }) }}"
+        "jsonBody": "={{ JSON.stringify({ keyword: $json.keyword, title: $json.body.split('\\n')[0].trim(), body: $json.body.split('\\n').slice(1).join('\\n').trim(), imageUrls: $json.imageUrls || [], tags: $json.tags || [], isAffiliatePost: $json.isAffiliatePost, visibility: 'public' }) }}"
       },
       "credentials": {
         "httpHeaderAuth": {
@@ -402,7 +406,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'nvidia/nemotron-3-ultra-550b-a55b', temperature: 0.2, max_tokens: 4000, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: 'user', content: `아래 한국어 블로그 글을 교정해줘. 규칙: 1) 의미를 바꾸지 말 것. 2) 오탈자, 문법 오류, 번역체(예: ~에 의해, ~것입니다 남발), 어색한 조사·어미만 고칠 것. 문체 취향은 건드리지 말 것. 3) 블로그 어투와 문단·줄바꿈 구조(첫 줄 제목, 소제목, 빈 줄)를 그대로 유지할 것. 4) 분량 보정: 이 글은 공백 제외 ${$json.body.replace(/\\s/g, '').length}자야. 1300자 미만이면 각 섹션에 구체적 예시·이유 문장을 덧붙여 1500자 안팎으로 늘리고, 1800자 초과면 중복되거나 덜 중요한 문장을 줄여 1700자 안팎으로 맞춰. 1300~1800자면 내용 추가·삭제 금지. 늘릴 때 새 사실·수치·제품명을 지어내지 마. 마크다운 기호 금지. 교정한 글 전문만 출력하고 설명은 쓰지 마.\n\n${$json.body}` }] }) }}"
+        "jsonBody": "={{ JSON.stringify({ model: 'nvidia/nemotron-3-ultra-550b-a55b', temperature: 0.2, max_tokens: 4000, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: 'user', content: `아래 한국어 블로그 글을 교정해줘. 규칙: 1) 의미를 바꾸지 말 것. 2) 오탈자, 문법 오류, 번역체(예: ~에 의해, ~것입니다 남발), 어색한 조사·어미만 고칠 것. 문체 취향은 건드리지 말 것. 3) 블로그 어투와 문단·줄바꿈 구조(첫 줄 제목, 소제목, 빈 줄)를 그대로 유지할 것. 4) 분량 보정: 이 글은 공백 제외 ${$json.body.replace(/\\s/g, '').length}자야. 1200자 미만이면 각 섹션에 구체적 예시·이유 문장을 덧붙여 1500자 안팎으로 늘리고, 1800자 초과면 중복되거나 덜 중요한 문장을 줄여 1700자 안팎으로 맞춰. 1200~1800자면 내용 추가·삭제 금지. 늘릴 때 새 사실·수치·제품명을 지어내지 마. 마크다운 기호 금지. 교정한 글 전문만 출력하고 설명은 쓰지 마.\n\n${$json.body}` }] }) }}"
       },
       "credentials": {
         "httpHeaderAuth": {
@@ -474,6 +478,69 @@
         }
       },
       "onError": "continueRegularOutput"
+    },
+    {
+      "id": "telegram-gen-fail",
+      "name": "텔레그램: 본문 생성 실패 알림",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1300,
+        780
+      ],
+      "parameters": {
+        "chatId": "523002062",
+        "text": "=🚨 [naver-blog] 본문 생성(NIM) 실패. 오늘 발행되지 않았습니다.\n키워드: {{ $('키워드 수집').item.json.keyword }}\n오류: {{ JSON.stringify($json.error || $json).slice(0, 500) }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "ghaUBdq2m5hySq0t",
+          "name": "blogger-automation Telegram bot"
+        }
+      }
+    },
+    {
+      "id": "code-pool-check",
+      "name": "키워드 풀 확인",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        500
+      ],
+      "parameters": {
+        "jsCode": "// 풀이 충분하면 NIM 후보 생성 호출을 건너뛴다(토큰·호출 절약).\nconst sd = $getWorkflowStaticData('global');\nreturn [{ json: { poolSize: (sd.keywordPool || []).length } }];"
+      }
+    },
+    {
+      "id": "if-pool-enough",
+      "name": "키워드 풀 충분?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": ""
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.poolSize >= 3 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
     }
   ],
   "connections": {
@@ -481,18 +548,7 @@
       "main": [
         [
           {
-            "node": "지터 대기 (±30분)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "지터 대기 (±30분)": {
-      "main": [
-        [
-          {
-            "node": "공유상태 읽기 (긴급브레이크)",
+            "node": "지터 대기 (0~240분)",
             "type": "main",
             "index": 0
           }
@@ -539,7 +595,7 @@
         ],
         [
           {
-            "node": "키워드 후보 생성 (NIM)",
+            "node": "키워드 풀 확인",
             "type": "main",
             "index": 0
           }
@@ -562,6 +618,13 @@
         [
           {
             "node": "본문 추출",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "텔레그램: 본문 생성 실패 알림",
             "type": "main",
             "index": 0
           }
@@ -686,6 +749,46 @@
         [
           {
             "node": "키워드 수집",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "지터 대기 (0~240분)": {
+      "main": [
+        [
+          {
+            "node": "공유상태 읽기 (긴급브레이크)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "키워드 풀 확인": {
+      "main": [
+        [
+          {
+            "node": "키워드 풀 충분?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "키워드 풀 충분?": {
+      "main": [
+        [
+          {
+            "node": "키워드 수집",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "키워드 후보 생성 (NIM)",
             "type": "main",
             "index": 0
           }
