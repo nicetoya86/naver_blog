@@ -27,7 +27,10 @@ module.exports = async (req, res) => {
     await page.goto(`https://admin.blog.naver.com/${NAVER_BLOG_ID}/stat/referer`);
     await page.waitForLoadState('networkidle');
     await page.locator('a[data-nclk="search"]').click().catch(() => {});
-    const searchInflow = await page.frameLocator('iframe[name="statmain"]').locator('span.u_ni_data__1FOoZ').innerText().catch(() => null);
+    const statFrame = page.frameLocator('iframe[name="statmain"]');
+    let searchInflow = await statFrame.locator('span.u_ni_data__1FOoZ').innerText().catch(() => null);
+    // 신규/무트래픽 블로그: 유입분석이 "데이터가 없습니다"만 표시 -> 실패가 아니라 0%
+    if (searchInflow === null && (await statFrame.locator('body').innerText().catch(() => '')).includes('데이터가 없습니다')) searchInflow = '0';
 
     if (visitors === null || searchInflow === null) {
       throw new Error('통계 셀렉터를 찾지 못했습니다. STATS_FETCH_FAIL (페이지 구조 변경 가능성).');
