@@ -52,7 +52,17 @@ module.exports = async (req, res) => {
       urls.map((_, k) => Math.max(0, Math.round(((k + 1) * paragraphs.length) / (urls.length + 1)) - 1)),
     );
 
+    // 소제목: 한 줄·40자 이하·마침표/느낌표로 안 끝나는 문단(체크리스트 isSub와 동일 기준) -> 에디터 "소제목" 문단 서식 적용
+    // (2026-11-28 DOM 확인: propertyToolbar text-format 드롭다운의 button[data-value="sectionTitle"|"text"]). 실패해도 발행은 진행.
+    const isSub = (t) => !t.includes('\n') && t.length <= 40 && !/[.!]$/.test(t.trim());
+    const setFormat = async (v) => {
+      await frame.locator('button[data-name="text-format"][data-group="propertyToolbar"]').click({ timeout: 3000 }).catch(() => {});
+      await frame.locator(`button[data-value="${v}"]`).click({ timeout: 3000 }).catch(() => {});
+    };
+
     for (let i = 0; i < paragraphs.length; i++) {
+      const sub = isSub(paragraphs[i]);
+      if (sub) await setFormat('sectionTitle');
       await page.keyboard.type(paragraphs[i], { delay: rnd(1, 8) });
       if (i === paragraphs.length - 1) break;
       await page.waitForTimeout(rnd(300, 1800));
@@ -75,6 +85,7 @@ module.exports = async (req, res) => {
         }
       }
       await page.keyboard.press('Enter');
+      if (sub) await setFormat('text');
       await page.keyboard.press('Enter');
     }
 
@@ -82,7 +93,7 @@ module.exports = async (req, res) => {
     // (2026-11-11 aside 실측: 이미지 삽입 직후 팝업 처리 중 포커스 유실로 문단이 조용히 누락된 사례 발견)
     // 문단이 실제로 에디터에 들어갔는지 각 문단 앞부분으로 검증하고, 빠진 게 있으면 발행 없이 바로 실패 처리한다.
     // 이미지가 끼면 "본문" 컴포넌트가 여러 개로 갈라지므로 전체 텍스트를 이어 붙여 검사한다.
-    const typedText = (await frame.locator('[data-a11y-title="본문"]').allInnerTexts()).join('\n');
+    const typedText = (await frame.locator('[data-a11y-title="본문"], [data-a11y-title="소제목"]').allInnerTexts()).join('\n');
     const missing = paragraphs.filter((p) => !typedText.includes(p.slice(0, 15)));
     if (missing.length) {
       throw new Error(`본문 타이핑 검증 실패: ${missing.length}개 문단이 에디터에 반영되지 않음(포커스 유실 의심) [idx=${missing.map((p) => paragraphs.indexOf(p))}/${paragraphs.length} 이미지삽입위치=${[...insertAfter]}]`);
