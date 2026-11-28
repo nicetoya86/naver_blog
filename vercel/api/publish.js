@@ -13,7 +13,7 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const { keyword, title, body, imageUrls, tags, visibility } = req.body || {};
+  const { keyword, title, body, imageUrls, tags, visibility, category } = req.body || {};
   if (!keyword || !body) {
     res.status(400).json({ error: 'keyword/body가 필요합니다.' });
     return;
@@ -100,8 +100,8 @@ module.exports = async (req, res) => {
     }
 
     await frame.locator('button[data-click-area="tpb.publish"]').click();
-    // 카테고리(2026-11-28 DOM 확인: 패널 카테고리 버튼 -> label[for$="_이름"] 라디오). 주제로 PC/AI 분기, 실패해도 발행은 진행.
-    const cat = /PC|컴퓨터|노트북|그래픽|CPU|GPU|사양|부품|주변기기|모니터|키보드|SSD|RAM/i.test(`${keyword} ${title || ''}`) ? 'PC·주변기기' : 'AI 활용';
+    // 카테고리(2026-11-28 DOM 확인: 패널 카테고리 버튼 -> label[for$="_이름"] 라디오). n8n이 정한 category 사용, 실패해도 발행은 진행.
+    const cat = category || 'AI 툴 소개';
     await frame.locator('[class*="option_category"] button').first().click({ timeout: 3000 }).catch(() => {});
     await frame.locator(`label[for$="_${cat}"]`).click({ timeout: 3000 }).catch(() => {});
     // 태그: 발행 패널의 태그 입력(2026-11-28 DOM 확인) — 태그마다 Enter. 실패해도 발행은 진행.
