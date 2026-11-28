@@ -8,7 +8,7 @@ version: 1.3
 > **Summary**: n8n 2-워크플로우(daily-publish, monitor-alert) 구조로 신생 블로그 콘텐츠 자동 발행과 저품질 모니터링을 분리 구현한다.
 >
 > **Project**: naver_blog
-> **Version**: 0.2 (2026-11-19: NIM 본문, FR-14~16 노드 설계 추가)
+> **Version**: 0.3 (2026-11-28: 구현 반영 — 주4일 cron, 키워드 자동보충, IMG/TAGS, 분량 보정, start.js)
 > **Author**: 장대광
 > **Date**: 2026-10-28
 > **Status**: Draft
@@ -133,6 +133,10 @@ interface BlogAutomationState {
   lastPublishedDate: string;     // 'YYYY-MM-DD', 당일 중복 발행 방지용
   emergencyBrake: boolean;       // true면 daily-publish 즉시 중단
   lastStats: { visitors: number; searchInflow: number; date: string };
+  // 2026-11-28 추가(daily-publish 워크플로우 staticData)
+  keywordPool: string[];         // 발행 대기 키워드. 3개 미만이면 NIM 후보로 자동 보충
+  keywordHistory: string[];      // 다룬 키워드 최근 100개(중복 제외용)
+  recentBodies: string[];        // 최근 발행 본문 10편(3-gram Jaccard 유사도 / 제목 틀반복 검사용)
 }
 ```
 
@@ -157,17 +161,17 @@ DB 신규 구축 없이 n8n Workflow Static Data(`$getWorkflowStaticData('global
 
 | # | 노드 | 타입 | 설명 |
 |---|------|------|------|
-| 1 | Cron Trigger | Schedule Trigger | 요일별 시각 다르게 설정 + Function 노드로 ±30분 랜덤 지연 |
+| 1 | Cron Trigger + 지터 대기 | Schedule Trigger + Wait | 주 4일(`30 9 * * 1,3,5,6`, 월·수·금·토) 09:30 트리거 후 0~240분 랜덤 지연(단방향). 노드명 "±30분"은 낡은 표기 |
 | 2 | 긴급브레이크 확인 | IF | `emergencyBrake === true`면 워크플로우 종료 |
 | 3 | 중복발행 확인 | IF | `lastPublishedDate === today`면 종료 |
-| 4 | 키워드 수집 | HTTP Request / Function | 네이버 데이터랩·자동완성 API 또는 크롤링 |
-| 5 | 본문 생성 (NIM) `http-gemini` | HTTP Request(NIM nemotron-3-ultra, enable_thinking:false) | 변주 프롬프트 + FR-15 기준(§4.4.2) + 마지막 `IMG:` 영문 줄 |
-| 5a | 맞춤법·번역체 다듬기 (신규, 추출 뒤) + 다듬기 가드(Code) | HTTP Request(NIM, 동일 모델) | §4.4.3 humanizer 규칙 프롬프트. 변경률 상한 초과시 원문 유지 |
-| 5b | 본문 추출 `code-extract-body` (5 직후, 5a 앞) | Code | 제로폭 제거, `IMG:`→imagePrompt 분리, 소제목 앞 빈 줄 보장 |
-| 6 | 이미지 생성 (NIM) | HTTP Request(NIM flux.1-schnell, seed 없음) | `artifacts[0].base64`, imagePrompt 사용, retry 3회. dev 금지(비상업) |
-| 7 | 발행전 체크리스트 | Code | §4.4.1 100점 채점(임계 70) + 하드 Fail(외부링크·금지 제목어·유사도) → 미달시 즉시 중단+텔레그램 알림(재생성 루프는 YAGNI 보류, §2.2) |
+| 4 | 키워드 수집 + 키워드 후보 생성(NIM) | Code + HTTP Request | 수동 `keywordPool`에서 1개 pop. 풀 3개 미만이면 NIM 후보로 보충, `keywordHistory` 100개 중복 제외. 후보 NIM 호출은 현재 풀 충분해도 매회 실행(토큰 낭비, 수용). 데이터랩/자동완성은 보류 |
+| 5 | 본문 생성 (NIM) `http-gemini` | HTTP Request(NIM nemotron-3-ultra, enable_thinking:false) | 4축 스타일 랜덤 변주 프롬프트 + FR-15 기준(§4.4.2) + 마지막 `IMG:` 영문 줄 3개 + `TAGS:` 5~8개 |
+| 5a | 맞춤법·번역체 다듬기 (신규, 추출 뒤) + 다듬기 가드(Code) | HTTP Request(NIM, 동일 모델) | §4.4.3 humanizer 규칙 프롬프트 + 분량 보정(공백 제외 1,300자 미만 확장/1,800자 초과 축소). 변경률 상한 초과시 원문 유지, 길이 가드 0.7~1.7 |
+| 5b | 본문 추출 `code-extract-body` (5 직후, 5a 앞) | Code | 제로폭 제거, `IMG:`→imagePrompt 분리, `TAGS:` 분리, 마크다운 기호 제거, 소제목 앞 빈 줄 보장. 이후 "이미지 프롬프트 분할" 노드가 IMG 줄을 이미지별로 나눔 |
+| 6 | 이미지 생성 (NIM) | HTTP Request(NIM flux.1-schnell, seed 없음) | `artifacts[0].base64`, imagePrompt 사용(2~3장 랜덤), retry 3회. dev 금지(비상업) |
+| 7 | 발행전 체크리스트 | Code | §4.4.1 100점 채점(임계 70) + 하드 Fail(외부링크·금지 제목어·제목틀반복·제목형식(10~45자)·유사도(3-gram Jaccard>0.5, 최근 10편)·이미지없음) → 미달시 즉시 중단+텔레그램 알림(재생성 루프는 YAGNI 보류, §2.2) |
 | 8 | 제휴비중 게이트 | Function | `affiliateRatio` 조회해 이번 글을 정보성/제휴성 중 무엇으로 생성할지 결정 |
-| 9 | Playwright 발행 | HTTP Request(`vercel/api/publish.js`) | n8n Cloud가 Execute Command 미지원이라 Vercel 서버리스로 이전. 네이버 IP 차단으로 로컬 PC+cloudflared 터널에서 구동(§11.1, SETUP.md §5.1) |
+| 9 | Playwright 발행 | HTTP Request(`vercel/api/publish.js`, onError 출력 → 텔레그램 발행 실패 알림) | n8n Cloud가 Execute Command 미지원이라 Vercel 서버리스로 이전. 네이버 IP 차단으로 로컬 PC+cloudflared 터널에서 구동(§11.1, SETUP.md §5.1) |
 | 10 | 상태 기록 | Function | `lastPublishedDate` 갱신 |
 
 ### 4.2 monitor-alert 워크플로우 노드 목록
@@ -196,13 +200,13 @@ DB 신규 구축 없이 n8n Workflow Static Data(`$getWorkflowStaticData('global
 | 콘텐츠 품질 | 20 | 문장 중복·반복 어미 비율, 수치/구체 정보 포함 여부, 번역체 패턴 수 |
 | CTA/마무리 | 10 | 마무리 요약 또는 질문 1줄, 외부 링크 0개 |
 
-- 임계 70점. 하드 Fail(점수 무관): 외부 링크 포함, 금지 제목어, 이미지 base64 없음.
-- 이미지 개수(15~25)는 sanity 하한만(PRD 11-19: 숫자 공식보다 깊이) — 현재 1장은 경고만.
+- 임계 70점. 하드 Fail(점수 무관): 외부 링크 포함, 금지 제목어(확장), 제목 틀 반복(최근 발행 제목과 말미 패턴 동일), 제목 형식(10~45자), 유사글(3-gram Jaccard>0.5), 이미지 없음.
+- 이미지는 2~3장 랜덤 생성·본문 사이 교차 삽입. 개수는 sanity 하한만(PRD 11-19: 숫자 공식보다 깊이).
 - 출력: `{score, breakdown, fails[]}` → IF 노드로 재생성/중단 분기.
 
 #### 4.4.2 본문 프롬프트 기준 (FR-15)
 
-제목 금지어, 길이 1,200~1,800자, 소제목 앞 빈 줄 1개, 서로 다른 조건은 문장 분리, 과강한 동사 지양("들어내어"→"들어 올려"), 외부 링크 금지, 태그 3~5개 제안. 마지막 줄 `IMG: <영어 장면>`.
+제목 금지어, 길이 공백 제외 1,200~1,800자(프롬프트 1,700~2,000 / 다듬기 보정 1,300~1,800 / 만점 1,200~1,800 — 기준 통일은 후속 과제 M1), 소제목 앞 빈 줄 1개, 서로 다른 조건은 문장 분리, 과강한 동사 지양("들어내어"→"들어 올려"), 외부 링크 금지, `TAGS:` 5~8개 제안. 마지막에 `IMG: <영어 장면>` 3줄. 제목·본문 분리 입력.
 
 #### 4.4.3 맞춤법·번역체 다듬기 (FR-16, humanizer 이식)
 
@@ -256,7 +260,7 @@ DB 신규 구축 없이 n8n Workflow Static Data(`$getWorkflowStaticData('global
 | Code | Message | Cause | Handling |
 |------|---------|-------|----------|
 | CHECKLIST_FAIL | 발행전 체크리스트 통과 실패 | 글자수/사진수/유사도/키워드반복 기준 미달 | 발행 중단, 텔레그램 알림, 해당 회차 스킵 |
-| LOGIN_FAIL | 네이버 로그인 실패 | 캡차/2FA/계정 잠김 | 발행 중단, 텔레그램 긴급 알림(사람 개입 필요) |
+| LOGIN_FAIL | 네이버 로그인 실패 | 캡차/2FA/계정 잠김 | 발행 중단, 텔레그램 긴급 알림(사람 개입 필요). 구현: "Playwright 발행" 노드 onError 출력 → "텔레그램: 발행 실패 알림"(LOGIN_FAIL·타이핑 검증 실패 등 모든 발행 오류 포함) |
 | API_FAIL | NIM API 오류 | 키 만료/레이트리밋 | 1회 재시도 후 실패 시 스킵+알림 |
 | STATS_FETCH_FAIL | 통계 수집 실패 | 네이버 통계 페이지 구조 변경 등 | 알림만 발송, emergencyBrake 변경 안 함(오탐 방지) |
 
@@ -380,6 +384,7 @@ vercel/
 │   ├── browser.js        (launchBrowser/naverLogin — LOCAL_CHROME 분기, NAVER_COOKIES 우선)
 │   └── edgeConfig.js      (Vercel Edge Config 클라이언트)
 ├── local/server.js        (로컬 실행용 최소 HTTP 서버)
+├── local/start.js         (서버 + cloudflared 터널 기동·자동 재기동, 새 터널 URL을 n8n daily-publish "Playwright 발행"(/api/publish)과 monitor-alert "Run Stats Script"(/api/stats) 노드에 N8N API로 자동 반영. env: N8N_API_KEY, N8N_WF_ID, N8N_MONITOR_WF_ID)
 └── scripts/save-cookies.js (로컬에서 네이버 로그인해 NAVER_COOKIES 생성)
 ```
 
@@ -422,4 +427,5 @@ vercel/
 |---------|------|---------|--------|
 | 0.2 | 2026-11-11 | Vercel 전환 + 로컬/터널 실행 전환을 문서에 반영(§2.1, §3.3, §4.1, §11.1) — analysis.md §8 Decision Record 갱신 대응 | Claude |
 | 0.1 | 2026-10-28 | 최초 작성 (Option C 선택) | 장대광 |
+| 0.3 | 2026-11-28 | 구현 반영(D1): 주4일 cron·지터 0~240분, 키워드 자동보충, IMG 3줄·TAGS 5~8, 분량 보정, 이미지 2~3장, 제목틀반복/형식 Fail, 신규 staticData 3키, start.js, 발행 실패 알림 | 장대광 |
 | 0.2.1 | 2026-11-19 | Gap 분석 반영: Gemini 잔존 제거, 재생성 루프 보류·키워드 범위·태그 채점 제외 명시 |

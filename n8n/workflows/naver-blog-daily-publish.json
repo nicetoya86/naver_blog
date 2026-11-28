@@ -318,8 +318,30 @@
       }
     },
     {
+      "id": "telegram-publish-fail",
+      "name": "텔레그램: 발행 실패 알림",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2840,
+        660
+      ],
+      "parameters": {
+        "chatId": "523002062",
+        "text": "=🚨 [naver-blog] Playwright 발행 실패(LOGIN_FAIL·타이핑 검증 실패 등). 오늘 발행되지 않았습니다.\n키워드: {{ $('발행전 체크리스트').item.json.keyword }}\n오류: {{ JSON.stringify($json.error || $json).slice(0, 500) }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "ghaUBdq2m5hySq0t",
+          "name": "blogger-automation Telegram bot"
+        }
+      }
+    },
+    {
       "id": "exec-publish",
       "name": "Playwright 발행",
+      "onError": "continueErrorOutput",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -613,6 +635,13 @@
         [
           {
             "node": "상태 기록",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "텔레그램: 발행 실패 알림",
             "type": "main",
             "index": 0
           }
