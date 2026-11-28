@@ -2,7 +2,7 @@
 
 > 2026-11-28 · Design v0.2.1 / Plan v0.3 vs 레포 `n8n/workflows/naver-blog-daily-publish.json`, `naver-blog-monitor-alert.json`, `vercel/api/publish.js`, `vercel/local/*`, `vercel/lib/*` · 범위: 11-19 이후 추가분(제목 분리, 이미지 2~3장, 태그, 3-gram 유사도, 키워드 자동보충, 교정단계 분량 보정, 스타일·지터·타이핑 변칙, 제목 틀반복 검사, 주4일 cron, 테스트용 비공개 발행). 운영 WF 비활성 상태
 
-## Match Rate: 83% → 약 91% 추정 (Act-1 2026-11-28: H1·H2·D1·D2 반영, 재측정 전) (11-19 93% → 하락: 신규 기능이 설계 미반영 + 코드 갭)
+## Match Rate: 83% → **93% (Check-2 실측, 2026-11-28)** (Act-1: H1·H2·D1·D2 해소 확인. 11-19 93% → 83% 하락 후 회복)
 
 | 영역 | 설계 항목 | 구현 | 점수 |
 |------|-----------|------|:---:|
@@ -45,6 +45,14 @@
 - D1: Design v0.3, D2: Plan v0.4 갱신
 - 영역 점수 추정: 트리거 50→85, 키워드 70→90, 본문 85→90, 에러처리 50→85, 데이터모델 80→100, 로컬·터널 60→95 → 평균 약 91%
 - 잔여: H3, M1~M3, G7, 라이브 WF push(운영자)
+
+## Check-2 재측정 (2026-11-28, 코드 실측)
+- 영역 점수: 파이프라인 100, 트리거 90, 긴급브레이크 100, 키워드 90, 본문 90, 추출 100, 다듬기 85, 이미지 95, 체크리스트 100, 제휴 100, 발행 85, 상태기록 100, 에러처리 75, 데이터모델 100, 로컬·터널 95, 보안 90 → 1495/16 = **93%**
+- H1 해소: `vercel/local/start.js` TARGETS에 monitor-alert `Run Stats Script`(/api/stats) 포함, 노드별 실패 격리. 레포 `naver-blog-monitor-alert.json:26` URL은 낡은 trycloudflare 그대로(라이브는 start.js가 덮어씀, 드리프트 수용)
+- H2 해소: `Playwright 발행` onError continueErrorOutput → 2번째 출력이 `텔레그램: 발행 실패 알림`에 연결. `vercel/api/publish.js`가 실패 시 400/500 반환하므로 오류 분기 실제 발동
+- D1 해소(Design v0.3 §3.1·§4.1·§6.1·§11.1), D2 해소(Plan v0.4 FR-01/02/14)
+- 잔여: H3(`visibility:'private'` 하드코딩), M1(분량 3중 기준), M2(노드명 "지터 대기 (±30분)" vs 0~240분), M3(후보 NIM 매회 호출), G7(키 폐기), 신규 N1(저): `본문 생성 (NIM)` retry/onError 없음 → API_FAIL 시 알림 없이 실행 실패(설계 §6.1 "1회 재시도 후 스킵+알림" 미충족), 라이브 WF push(운영자)
+- 판단: 93% ≥ 90% → `/pdca report` 진행 가능. H3는 공개 전환 전 필수
 
 ## 판단
 - 83% < 90% → `/pdca iterate` 대상. 코드 갭은 H1·H2·H3·M1~M3, 나머지는 문서 정합성(D1·D2).
