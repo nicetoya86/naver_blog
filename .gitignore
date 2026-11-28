@@ -3,3 +3,4 @@ node_modules/
 .claude/
 .env
 naver-cookies.json
+vercel/start.log

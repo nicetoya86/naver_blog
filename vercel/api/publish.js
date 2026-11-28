@@ -13,7 +13,7 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const { keyword, body, imageUrls, visibility } = req.body || {};
+  const { keyword, title, body, imageUrls, tags, visibility } = req.body || {};
   if (!keyword || !body) {
     res.status(400).json({ error: 'keyword/body가 필요합니다.' });
     return;
@@ -40,7 +40,7 @@ module.exports = async (req, res) => {
     await frame.getByRole('button', { name: '취소', exact: true }).click({ timeout: 3000 }).catch(() => {});
 
     await frame.locator('.se-documentTitle .se-text-paragraph').click();
-    await page.keyboard.type(keyword, { delay: 10 });
+    await page.keyboard.type(title || keyword, { delay: 10 }); // title 없으면 키워드(하위호환)
     await frame.locator('[data-a11y-title="본문"] .se-text-paragraph').first().click();
 
     // Design Ref: §4.1 node 9 — 본문을 문단 단위로 나눠 이미지를 중간중간 삽입
@@ -83,11 +83,16 @@ module.exports = async (req, res) => {
     const typedText = (await frame.locator('[data-a11y-title="본문"]').allInnerTexts()).join('\n');
     const missing = paragraphs.filter((p) => !typedText.includes(p.slice(0, 15)));
     if (missing.length) {
-      throw new Error(`본문 타이핑 검증 실패: ${missing.length}개 문단이 에디터에 반영되지 않음(포커스 유실 의심)`);
+      throw new Error(`본문 타이핑 검증 실패: ${missing.length}개 문단이 에디터에 반영되지 않음(포커스 유실 의심) [idx=${missing.map((p) => paragraphs.indexOf(p))}/${paragraphs.length} 이미지삽입위치=${[...insertAfter]}]`);
     }
 
     // ponytail: 카테고리는 기본값 사용. 지정 필요 시 발행 패널의 '.option_category__* button'(해시 클래스) 클릭 추가.
     await frame.locator('button[data-click-area="tpb.publish"]').click();
+    // 태그: 발행 패널의 태그 입력(2026-11-28 DOM 확인) — 태그마다 Enter. 실패해도 발행은 진행.
+    for (const t of (Array.isArray(tags) ? tags : []).slice(0, 10)) {
+      await frame.locator('input[placeholder^="태그 입력"]').fill(String(t)).catch(() => {});
+      await page.keyboard.press('Enter');
+    }
     // 테스트용: visibility === 'private'이면 비공개로 발행(기본은 패널 기본값=전체공개)
     if (visibility === 'private') await frame.locator('label[for="open_private"]').click();
     await frame.locator('button[data-testid="seOnePublishBtn"]').click();
