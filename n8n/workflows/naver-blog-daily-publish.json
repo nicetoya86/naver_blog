@@ -469,7 +469,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'nvidia/nemotron-3-ultra-550b-a55b', temperature: 0.9, max_tokens: 900, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: 'user', content: `네이버 블로그 'AI 활용 노트'(일반인·직장인 대상으로 AI 툴 소개, 일상 활용, 업무 활용, 업무 자동화를 다루는 블로그)에 올릴 글 제목 후보 키워드 12개를 써. 카테고리별 3개씩, 한 줄에 하나씩 '카테고리|키워드' 형식으로, 번호·기호 없이 한국어로. 카테고리명은 정확히 AI 툴 소개 / AI 생활 활용 / AI 업무 활용 / AI 업무 자동화 중 하나. 키워드는 6~30자로 구체적인 상황이나 툴 이름이 들어가게(예: AI 생활 활용|여행 일정 짜기에 챗GPT 쓰는 방법). 새 제품 출시 소식이나 특정 가격·사양에 의존하는 주제는 피하고, 오래 쓸 수 있는 사용법·비교·자동화 흐름 주제로.` }] }) }}"
+        "jsonBody": "={{ JSON.stringify({ model: 'nvidia/nemotron-3-ultra-550b-a55b', temperature: 0.9, max_tokens: 900, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: 'user', content: `네이버 블로그 'AI 활용 노트'(일반인·직장인 대상으로 AI 툴 소개, 일상 활용, 업무 활용, 업무 자동화를 다루는 정보성 블로그)에 올릴 글 제목 후보 키워드 12개를 써. 카테고리별 3개씩, 한 줄에 하나씩 '카테고리|키워드' 형식으로, 번호·기호 없이 한국어로. 카테고리명은 정확히 AI 툴 소개 / AI 생활 활용 / AI 업무 활용 / AI 업무 자동화 중 하나. 키워드는 6~30자로 구체적인 상황이나 툴 이름이 들어가게(예: AI 생활 활용|여행 일정 짜기에 챗GPT 쓰는 방법). 글은 방법·비교·개념 정리·체크리스트 같은 정보성이어야 한다. 아래는 요즘 커뮤니티·뉴스에서 관심 받는 AI 주제 제목이다. 사람들이 무엇을 궁금해하는지 파악하는 참고로만 쓰고, 제목을 그대로 베끼지 말고 일반 사용자가 따라 할 수 있는 사용법·비교 주제로 바꿔라. 새 제품 출시 소식이나 특정 가격·사양에 의존하는 주제는 피하고 오래 쓸 수 있는 주제로.\\n\\n[요즘 관심 주제]\\n${$('트렌드 수집').first().json.hints || '(수집 실패, 일반 주제로)'}` }] }) }}"
       },
       "credentials": {
         "httpHeaderAuth": {
@@ -553,6 +553,19 @@
       "position": [
         400,
         240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 요즘 관심 받는 AI 주제 신호 수집(제목만 사용, 본문 복제 안 함). 풀 보충용 힌트. 일부 소스 실패해도 진행.\nconst SRC = [\n  ['GeekNews(개발자 커뮤니티)', 'https://news.hada.io/rss/news'],\n  ['AI타임스', 'https://www.aitimes.com/rss/allArticle.xml'],\n  ['Product Hunt AI(신규 툴)', 'https://www.producthunt.com/feed?category=artificial-intelligence'],\n  ['The Verge AI', 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml'],\n];\nconst ai = /AI|인공지능|GPT|챗|Claude|Gemini|LLM|Copilot|에이전트|agent|OpenAI|Anthropic|자동화/i;\nconst lines = [];\nfor (const [name, url] of SRC) {\n  try {\n    const xml = String(await this.helpers.httpRequest({ url, headers: { 'user-agent': 'Mozilla/5.0' }, timeout: 15000 }));\n    const titles = [...xml.matchAll(/<(?:item|entry)>[\\s\\S]*?<title[^>]*>([\\s\\S]*?)<\\/title>/g)]\n      .map((m) => m[1].replace(/<!\\[CDATA\\[|\\]\\]>/g, '').replace(/&amp;/g, '&').replace(/&lt;|&gt;|&quot;|&#\\d+;/g, '').trim())\n      .filter((t) => t && ai.test(t)).slice(0, 8);\n    if (titles.length) lines.push('[' + name + '] ' + titles.join(' / '));\n  } catch (e) { /* 소스 실패 무시 */ }\n}\nreturn [{ json: { hints: lines.join('\\n').slice(0, 2500) } }];"
+      },
+      "id": "trend-collect-0001",
+      "name": "트렌드 수집",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        600
       ]
     }
   ],
@@ -801,7 +814,7 @@
         ],
         [
           {
-            "node": "키워드 후보 생성 (NIM)",
+            "node": "트렌드 수집",
             "type": "main",
             "index": 0
           }
@@ -813,6 +826,17 @@
         [
           {
             "node": "지터 대기 (0~240분)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "트렌드 수집": {
+      "main": [
+        [
+          {
+            "node": "키워드 후보 생성 (NIM)",
             "type": "main",
             "index": 0
           }
