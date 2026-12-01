@@ -13,7 +13,7 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const { keyword, title, body, imageUrls, tags, visibility, category } = req.body || {};
+  const { keyword, title, body, imageUrls, tags, visibility, category, scheduledAt } = req.body || {};
   if (!keyword || !body) {
     res.status(400).json({ error: 'keyword/body가 필요합니다.' });
     return;
@@ -29,8 +29,8 @@ module.exports = async (req, res) => {
   try {
     await naverLogin(page);
 
-    await page.goto(`https://blog.naver.com/${NAVER_BLOG_ID}?Redirect=Write`);
-    await page.waitForLoadState('networkidle');
+    await page.goto(`https://blog.naver.com/${NAVER_BLOG_ID}?Redirect=Write`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {}); // 네이버가 가끔 idle 안 됨 -> 실패로 보지 않고 진행
 
     // 셀렉터는 2026-11 실제 에디터 DOM에서 확인(해시 붙은 CSS 클래스 대신 data 속성 사용).
     const frame = page.frameLocator('iframe#mainFrame');
@@ -104,6 +104,9 @@ module.exports = async (req, res) => {
     const cat = category || 'AI 툴 소개';
     await frame.locator('[class*="option_category"] button').first().click({ timeout: 3000 }).catch(() => {});
     await frame.locator(`label[for$="_${cat}"]`).click({ timeout: 3000 }).catch(() => {});
+    // 카테고리 목록이 열린 채 남으면 아래 공개설정·예약 클릭을 가로막는다(2026-11-30 실측) -> 열려 있으면 토글로 닫는다.
+    // (태그 입력 Enter가 우연히 닫아주던 것 — 태그 없을 때 대비) 패널 제목 클릭으로 바깥 클릭 처리.
+    await frame.getByRole('heading', { name: '공개 설정' }).click({ timeout: 2000 }).catch(() => {});
     // 태그: 발행 패널의 태그 입력(2026-11-28 DOM 확인) — 태그마다 Enter. 실패해도 발행은 진행.
     for (const t of (Array.isArray(tags) ? tags : []).slice(0, 10)) {
       await frame.locator('input[placeholder^="태그 입력"]').fill(String(t)).catch(() => {});
@@ -111,8 +114,39 @@ module.exports = async (req, res) => {
     }
     // 테스트용: visibility === 'private'이면 비공개로 발행(기본은 패널 기본값=전체공개)
     if (visibility === 'private') await frame.locator('label[for="open_private"]').click();
+    // 예약발행(2026-11-30 DOM 확인): "발행 시간" 라디오 "예약" -> readonly 날짜 input(jQuery UI datepicker) + 시 select + 분 select(10분 단위).
+    // scheduledAt: KST 'YYYY-MM-DDTHH:mm' (분은 10분 단위로 내림). 네이버 서버가 해당 시각에 게시 -> PC 꺼져도 됨.
+    if (scheduledAt) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(scheduledAt);
+      if (!m) throw new Error(`scheduledAt 형식 오류(YYYY-MM-DDTHH:mm): ${scheduledAt}`);
+      const [, Y, M, D, hh, mm] = m;
+      await frame.locator('label[for="radio_time2"]').click({ timeout: 5000 });
+      await frame.locator('input[class*="input_date"]').click();
+      const dp = frame.locator('.ui-datepicker');
+      const want = Number(Y) * 12 + Number(M) - 1;
+      for (let i = 0; i < 6; i++) { // 표시 월(예: "2026년 12월")을 목표 월까지 이동
+        const t = /(\d{4})\D+(\d{1,2})/.exec(await dp.locator('.ui-datepicker-title').textContent());
+        const cur = Number(t[1]) * 12 + Number(t[2]) - 1;
+        if (cur === want) break;
+        await dp.locator(cur < want ? '.ui-datepicker-next' : '.ui-datepicker-prev').click();
+      }
+      await dp.locator('td:not(.ui-state-disabled) button', { hasText: new RegExp(`^${Number(D)}$`) }).first().click({ timeout: 5000 });
+      await frame.locator('select[class*="hour_option"]').selectOption(hh);
+      await frame.locator('select[class*="minute_option"]').selectOption(String(Math.floor(Number(mm) / 10) * 10).padStart(2, '0'));
+      const got = `${(await frame.locator('input[class*="input_date"]').inputValue()).replace(/\. /g, '-')}`;
+      if (got !== `${Y}-${M}-${D}`) throw new Error(`예약 날짜 설정 검증 실패: want=${Y}-${M}-${D} got=${got}`);
+    }
     await frame.locator('button[data-testid="seOnePublishBtn"]').click();
     // 발행 성공 = 글 보기 URL(logNo)로 이동. 안 되면 실패로 처리(발행 안 된 글을 성공 기록하지 않기 위함).
+    if (scheduledAt) {
+      // 예약발행은 글 URL(logNo) 대신 블로그 홈으로 이동한다(2026-11-30 실측). 에디터(postwrite)를 벗어나면 예약 접수로 본다.
+      await page.waitForURL((u) => !/postwrite/.test(u.href), { timeout: 30000 });
+      // 이동 직후 브라우저를 닫으면 예약이 서버에 반영되지 않는 경우가 있다(2026-11-30 실측: 즉시 종료 시 누락, 2.5초 대기 시 등록) -> 잠시 대기 후 종료
+      await page.waitForLoadState('networkidle').catch(() => {});
+      await page.waitForTimeout(4000);
+      res.status(200).json({ ok: true, scheduled: scheduledAt, url: page.url() });
+      return;
+    }
     await page.waitForURL(/logNo=|\/\d{6,}/, { timeout: 30000 });
     res.status(200).json({ ok: true, url: page.url() });
   } catch (err) {

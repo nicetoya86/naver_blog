@@ -32,14 +32,14 @@ async function naverLogin(page) {
   if (NAVER_COOKIES) {
     await page.context().addCookies(JSON.parse(NAVER_COOKIES));
     // myInfoV2는 로그인 상태여도 비밀번호 재확인으로 nidlogin 리다이렉트되므로 블로그 글쓰기로 확인
-    await page.goto(`https://blog.naver.com/${process.env.NAVER_BLOG_ID}?Redirect=Write`);
+    await page.goto(`https://blog.naver.com/${process.env.NAVER_BLOG_ID}?Redirect=Write`, { waitUntil: 'domcontentloaded', timeout: 60000 });
   } else {
     await page.goto('https://nid.naver.com/nidlogin.login');
     await page.fill('#id', NAVER_ID);
     await page.fill('#pw', NAVER_PW);
     await page.press('#pw', 'Enter');
   }
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
   if (page.url().includes('nidlogin')) {
     // 원인 진단용: 현재 URL/제목/본문 앞부분(쿠키 값은 포함하지 않음)
     const text = await page.locator('body').innerText().catch(() => '');
